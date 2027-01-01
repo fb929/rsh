@@ -6,16 +6,17 @@ into the uniform shape rshInventory expects:
 
     {
         "host":               <inventory name, nameSuffix applied>,
-        "dc":                 <datacenter / zone>,
+        "dc":                 <datacenter / zone; optional, makes the dc_<hosting>_<dc> group>,
         "tags":               [{"Key": ..., "Value": ...}, ...],
+        "groups":             [<ready-made group name>, ...]  (optional),
         "sshHost":            <value of the field named by sshHostField>,
-        "rshInventoryModule": <config key, e.g. "awsInventory">,
+        "rshInventoryModule": <config key, e.g. "aws">,
         "hosting":            <provider short name>,
         ...                   <provider fields, at least those in hostInfoFields>
     }
 
-'rshInventoryModule' is written to inventory.yaml and later used as a config key,
-so it must stay equal to the plugin's config section name, not its class name.
+'rshInventoryModule' is used by rshInventory to look up the plugin settings again,
+so it must stay equal to the plugin's section name under 'inventory' in the config, not its class name.
 """
 
 import json
@@ -49,16 +50,16 @@ def run_cmd(command, parse_json=True, logger=None):
 class InventoryPlugin:
     """Subclasses set config_key and hosting and implement fetch()."""
 
-    config_key = None   # config section, e.g. 'awsInventory'; also the rshInventoryModule value
+    config_key = None   # section under 'inventory' in the config, e.g. 'aws'; also the rshInventoryModule value
     hosting = None      # short provider name, used for dc_<hosting>_<dc> groups
 
     def __init__(self, cfg):
         self.cfg = cfg
-        self.settings = cfg.get(self.config_key) or {}
+        self.settings = (cfg.get('inventory') or {}).get(self.config_key) or {}
         self.logger = logging.getLogger('rsh.plugins.%s' % self.config_key)
 
     def fetch(self):
-        """Return an iterable of raw records: dicts with at least 'host', 'dc' and 'tags'."""
+        """Return an iterable of raw records: dicts with at least 'host'; 'dc', 'tags' and 'groups' are optional."""
         raise NotImplementedError
 
     def run_cmd(self, command, parse_json=True):

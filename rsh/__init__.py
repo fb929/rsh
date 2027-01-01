@@ -1,3 +1,3 @@
 """rsh - ssh helpers: sr (root shell), sExec/pExec (run a command on hosts), inventory plugins."""
 
-__version__ = '3.0.1'
+__version__ = '4.0.0'

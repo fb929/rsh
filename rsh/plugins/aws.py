@@ -5,7 +5,7 @@ from .base import InventoryPlugin
 
 
 class AwsInventory(InventoryPlugin):
-    config_key = 'awsInventory'
+    config_key = 'aws'
     hosting = 'aws'
 
     def regions(self):

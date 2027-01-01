@@ -33,15 +33,20 @@ def group_name(*parts):
 def collect_records(cfg):
     """Run every enabled plugin, return the merged list of normalized records."""
     records = []
+    enabled = 0
+    sections = cfg.get('inventory') or {}
     for key, plugin_class in PLUGINS.items():
-        if not (cfg.get(key) or {}).get('enable'):
+        if not (sections.get(key) or {}).get('enable'):
             logger.debug("plugin '%s' disabled", key)
             continue
+        enabled += 1
         logger.debug("running plugin '%s'", key)
         records.extend(plugin_class(cfg).instances_info())
-    for key in cfg:
-        if key.endswith('Inventory') and key not in PLUGINS:
-            logger.warning("config section '%s' has no matching inventory plugin, known: %s", key, sorted(PLUGINS))
+    if not enabled:
+        logger.warning("no inventory plugin is enabled, set 'enable: true' in one of the 'inventory' config sections: %s", sorted(PLUGINS))
+    for key in sections:
+        if key not in PLUGINS:
+            logger.warning("config section 'inventory.%s' has no matching inventory plugin, known: %s", key, sorted(PLUGINS))
     return records
 
 
@@ -61,7 +66,7 @@ def build_inventory(records, cfg):
             logger.error("record without 'host': %s", record)
             sys.exit(1)
         module = record.get('rshInventoryModule')
-        settings = cfg.get(module) or {}
+        settings = (cfg.get('inventory') or {}).get(module) or {}
         if host not in hosts:
             hosts[host] = {'sshHost': record['sshHost']}
             for field in settings.get('hostInfoFields', []):
@@ -71,7 +76,10 @@ def build_inventory(records, cfg):
             if tag['Key'] in skip_tags:
                 continue
             add_to_group(group_name('tag', tag['Key'], tag['Value']), host)
-        add_to_group(group_name('dc', record.get('hosting', 'unknown'), record['dc']), host)
+        for group in record.get('groups', []):  # ready-made group names, e.g. from the ansible plugin
+            add_to_group(group, host)
+        if record.get('dc'):  # plugins without datacenters (ansible) set no 'dc'
+            add_to_group(group_name('dc', record.get('hosting', 'unknown'), record['dc']), host)
 
     hosts = {name: hosts[name] for name in sorted(hosts, key=natural_sort_key)}
     groups = {name: sorted(groups[name], key=natural_sort_key) for name in sorted(groups, key=natural_sort_key)}

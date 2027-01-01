@@ -7,7 +7,7 @@ from .base import InventoryPlugin
 
 
 class OvhInventory(InventoryPlugin):
-    config_key = 'ovhInventory'
+    config_key = 'ovh'
     hosting = 'ovh'
 
     def client(self):

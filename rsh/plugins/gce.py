@@ -9,7 +9,7 @@ SIMPLE_VALUE = re.compile(r"[A-Za-z0-9_-]+")
 
 
 class GceInventory(InventoryPlugin):
-    config_key = 'gceInventory'
+    config_key = 'gce'
     hosting = 'gce'
 
     def fetch(self):

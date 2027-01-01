@@ -37,3 +37,4 @@ def test_load_config_files_merges_and_skips_bad_files(tmp_path):
     cfg = config.load_config_files({'sr': {'escalatePrivilegesCommands': [], 'other': 1}}, [str(good), str(bad), str(tmp_path / 'missing.yaml')])
     assert cfg['sr']['escalatePrivilegesCommands'] == ['su -m']
     assert cfg['sr']['other'] == 1
+

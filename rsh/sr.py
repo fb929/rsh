@@ -23,6 +23,9 @@ logger = logging.getLogger('sr')
 PASSWORD_PROMPT_REGEX = r'[Pp]assword[^\r\n]*:'
 # marker for the uid probe; the echoed command contains "$(id -u)", not digits, so it never matches itself
 UID_MARKER = 'RSH_UID_'
+# used when 'sr.escalatePrivilegesCommands' is empty; the config default cannot hold it, deepmerge appends lists
+DEFAULT_ESCALATE_COMMANDS = ('sudo -s -E',)
+KNOWN_OPTIONS = ('sshCommand', 'escalatePrivilegesCommands', 'postLoginCommand', 'timeout', 'useInventorySshHost')
 
 
 # password file {{
@@ -70,18 +73,20 @@ def find_root_password(password_data, host):
 
 
 def get_escalate_commands(cfg):
-    """Commands to try in order: 'escalatePrivilegesCommands' (list) wins,
-    'escalatePrivilegesCommand' (string) is kept for backward compatibility."""
+    """Commands to try in order: 'sr.escalatePrivilegesCommands' (a single string is accepted too),
+    DEFAULT_ESCALATE_COMMANDS when it is empty."""
     commands = cfg['sr'].get('escalatePrivilegesCommands')
     if isinstance(commands, str):
         commands = [commands]
-    if not commands:
-        legacy = cfg['sr'].get('escalatePrivilegesCommand')
-        if not legacy:
-            logger.error("'sr.escalatePrivilegesCommands' is empty, nothing to try")
-            sys.exit(1)
-        commands = [legacy]
-    return [str(command) for command in commands if command]
+    commands = [str(command) for command in commands or [] if command]
+    return commands or list(DEFAULT_ESCALATE_COMMANDS)
+
+
+def warn_unknown_options(cfg):
+    """A renamed or mistyped key under 'sr' would otherwise be ignored silently."""
+    for key in cfg['sr']:
+        if key not in KNOWN_OPTIONS:
+            logger.warning("unknown config option 'sr.%s' is ignored, known options: %s", key, sorted(KNOWN_OPTIONS))
 
 
 def terminal_size():
@@ -96,7 +101,7 @@ class SrSession:
     def __init__(self, host, cfg):
         self.host = host
         self.cfg = cfg
-        self.timeout = cfg['sr']['pexpect']['timeout']
+        self.timeout = cfg['sr']['timeout']
         self.child = None
         self._root_password = None
 
@@ -120,8 +125,8 @@ class SrSession:
             self.child.setwinsize(*terminal_size())
 
     def connect(self, ssh_host):
-        command = '%s %s' % (self.cfg['sr']['ssh']['command'], ssh_host)
-        logger.debug("spawn '%s'", command)
+        command = '%s %s' % (self.cfg['sr']['sshCommand'], ssh_host)
+        logger.info("sshCommand: '%s'", command)
         self.child = pexpect.spawn(command, encoding='utf-8')
         self.child.setwinsize(*terminal_size())
         signal.signal(signal.SIGWINCH, self._on_sigwinch)
@@ -138,6 +143,7 @@ class SrSession:
         # output for a password prompt. The marker in the echoed command line carries
         # a literal '$?', so only the real output (marker + digits) matches.
         marker = 'RSH_POSTLOGIN_DONE_'
+        logger.info("postLoginCommand: '%s'", command)
         self.child.sendline('%s; echo %s$?' % (command, marker))
         # swallow the echoed command line (with our appended marker) so it is not shown
         self._expect(r'\r\n')
@@ -192,7 +198,7 @@ class SrSession:
     def escalate_privileges(self):
         commands = get_escalate_commands(self.cfg)
         for command in commands:
-            logger.debug("trying escalate privileges with command='%s'", command)
+            logger.info("escalatePrivilegesCommand: '%s'", command)
             if self._try_escalate(command):
                 logger.debug("escalate privileges with command='%s' succeeded", command)
                 return
@@ -216,6 +222,7 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     cfg = rsh.config.cfg
+    warn_unknown_options(cfg)
 
     if args.forceUseInventory:
         cfg['sr']['useInventorySshHost'] = True

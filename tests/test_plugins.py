@@ -2,14 +2,14 @@ from rsh.plugins import PLUGINS, AwsInventory, GceInventory, OvhInventory
 from rsh.plugins.base import InventoryPlugin
 
 
-def test_registry_keys_are_config_sections():
-    assert set(PLUGINS) == {'awsInventory', 'gceInventory', 'ovhInventory'}
+def test_registry_keys_are_inventory_config_sections():
+    assert set(PLUGINS) == {'aws', 'gce', 'ovh', 'ansible'}
     for key, plugin in PLUGINS.items():
         assert plugin.config_key == key
 
 
 class FakePlugin(InventoryPlugin):
-    config_key = 'fakeInventory'
+    config_key = 'fake'
     hosting = 'fake'
 
     def __init__(self, cfg, records):
@@ -21,17 +21,17 @@ class FakePlugin(InventoryPlugin):
 
 
 def test_normalize_adds_suffix_module_hosting_and_ssh_host():
-    cfg = {'fakeInventory': {'nameSuffix': '.fk', 'sshHostField': 'ip', 'hostInfoFields': ['ip', 'dc']}}
+    cfg = {'inventory': {'fake': {'nameSuffix': '.fk', 'sshHostField': 'ip', 'hostInfoFields': ['ip', 'dc']}}}
     plugin = FakePlugin(cfg, [{'host': 'a', 'dc': 'x', 'ip': '1.1.1.1', 'tags': []}])
     [info] = plugin.instances_info()
     assert info['host'] == 'a.fk'
-    assert info['rshInventoryModule'] == 'fakeInventory'  # config key, not the class name
+    assert info['rshInventoryModule'] == 'fake'  # config key, not the class name
     assert info['hosting'] == 'fake'
     assert info['sshHost'] == '1.1.1.1'
 
 
 def test_normalize_defaults_missing_host_info_fields_and_tags():
-    cfg = {'fakeInventory': {'hostInfoFields': ['missing']}}
+    cfg = {'inventory': {'fake': {'hostInfoFields': ['missing']}}}
     [info] = FakePlugin(cfg, [{'host': 'a', 'dc': 'x'}]).instances_info()
     assert info['missing'] == 'unknown'
     assert info['tags'] == []
@@ -39,13 +39,13 @@ def test_normalize_defaults_missing_host_info_fields_and_tags():
 
 
 def test_normalize_skips_records_without_host_and_deduplicates():
-    cfg = {'fakeInventory': {}}
+    cfg = {'inventory': {'fake': {}}}
     records = [{'dc': 'x'}, {'host': 'a', 'dc': 'x'}, {'host': 'a', 'dc': 'x'}]
     assert len(FakePlugin(cfg, records).instances_info()) == 1
 
 
 def test_aws_fetch_region(monkeypatch):
-    cfg = {'awsInventory': {'skipNotRunningInstance': True, 'hostInfoFields': ['PrivateIpAddress'], 'nameSuffix': '.aws'}}
+    cfg = {'inventory': {'aws': {'skipNotRunningInstance': True, 'hostInfoFields': ['PrivateIpAddress'], 'nameSuffix': '.aws'}}}
     plugin = AwsInventory(cfg)
     describe = {'Reservations': [{'Instances': [
         {'InstanceId': 'i-1', 'State': {'Name': 'running'}, 'Placement': {'AvailabilityZone': 'eu-1a'},
@@ -62,7 +62,7 @@ def test_aws_fetch_region(monkeypatch):
 
 
 def test_gce_fetch_handles_missing_external_ip_and_filters_tags(monkeypatch):
-    cfg = {'gceInventory': {'skipNotRunningInstance': True}}
+    cfg = {'inventory': {'gce': {'skipNotRunningInstance': True}}}
     plugin = GceInventory(cfg)
     instances = [
         {'name': 'ctl', 'status': 'RUNNING', 'zone': 'projects/x/zones/eu-west4-c',
@@ -79,7 +79,7 @@ def test_gce_fetch_handles_missing_external_ip_and_filters_tags(monkeypatch):
 
 
 def test_ovh_ssh_host_field_outside_host_info_fields():
-    cfg = {'ovhInventory': {'sshHostField': 'internalName', 'hostInfoFields': ['publicIp']}}
+    cfg = {'inventory': {'ovh': {'sshHostField': 'internalName', 'hostInfoFields': ['publicIp']}}}
     plugin = OvhInventory(cfg)
     plugin.fetch = lambda: [{'host': 'srv', 'customName': 'srv', 'publicIp': '5.5.5.5', 'internalName': 'ns1.eu', 'dc': 'rbx', 'tags': []}]
     [info] = plugin.instances_info()

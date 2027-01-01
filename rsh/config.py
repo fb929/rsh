@@ -27,65 +27,71 @@ cfg = {
         'application_secret',
         'consumer_key',
     ],
-    'awsInventory': {
-        'enable': True,
-        'regions': [],
-        'sshHostField': 'host',             # field for 'sshHost', variants: host, PublicDnsName, PublicIpAddress, PrivateDnsName, PrivateIpAddress
-        'skipTagsForMakeGroups': [          # these tag 'key' will skip when creating groups
-            'Name',
-            'Description',
-            'description',
-        ],
-        'skipNotRunningInstance': True,     # skipping not running instance
-        'hostInfoFields': [
-            'PrivateIpAddress',
-            'PublicIpAddress',
-        ],
-        'nameSuffix': '.aws',               # suffix for instance names
-    },
-    'ovhInventory': {
-        'enable': True,
-        'api': {
-            'endpoint': 'ovh-ca',           # Endpoint of API OVH
-            'application_key': 'xxx',       # Application Key
-            'application_secret': 'yyy',    # Application Secret
-            'consumer_key': 'zzz',          # Consumer Key
+    'inventory': {                          # inventory plugins for rshInventory, all are off by default: enable the needed ones in ~/.rsh.yaml
+        'aws': {
+            'enable': False,                    # inventory plugins are off by default, enable the needed ones in ~/.rsh.yaml
+            'regions': [],
+            'sshHostField': 'host',             # field for 'sshHost', variants: host, PublicDnsName, PublicIpAddress, PrivateDnsName, PrivateIpAddress
+            'skipTagsForMakeGroups': [          # these tag 'key' will skip when creating groups
+                'Name',
+                'Description',
+                'description',
+            ],
+            'skipNotRunningInstance': True,     # skipping not running instance
+            'hostInfoFields': [
+                'PrivateIpAddress',
+                'PublicIpAddress',
+            ],
+            'nameSuffix': '.aws',               # suffix for instance names
         },
-        'sshHostField': 'host',             # field for 'sshHost', variants: host, customName, publicIp, internalName
-        'skipTagsForMakeGroups': [],        # these tag 'key' will skip when creating groups
-        'hostInfoFields': [
-            'publicIp',
-            'internalName', # internal name
-            'dc',
-        ],
-    },
-    'gceInventory': {
-        'enable': True,
-        'skipNotRunningInstance': True,     # skipping not running instance
-        'sshHostField': 'host',             # field for 'sshHost', variants: host, PrivateIpAddress, PublicIpAddress
-        'hostInfoFields': [
-            'PrivateIpAddress',
-            'PublicIpAddress',
-            'dc',
-        ],
-        'skipTagsForMakeGroups': [          # these tag 'key' will skip when creating groups
-            'name',
-        ],
-        'nameSuffix': '.gc',               # suffix for instance names
+        'ovh': {
+            'enable': False,                    # inventory plugins are off by default, enable the needed ones in ~/.rsh.yaml
+            'api': {
+                'endpoint': 'ovh-ca',           # Endpoint of API OVH
+                'application_key': 'xxx',       # Application Key
+                'application_secret': 'yyy',    # Application Secret
+                'consumer_key': 'zzz',          # Consumer Key
+            },
+            'sshHostField': 'host',             # field for 'sshHost', variants: host, customName, publicIp, internalName
+            'skipTagsForMakeGroups': [],        # these tag 'key' will skip when creating groups
+            'hostInfoFields': [
+                'publicIp',
+                'internalName', # internal name
+                'dc',
+            ],
+        },
+        'gce': {
+            'enable': False,                    # inventory plugins are off by default, enable the needed ones in ~/.rsh.yaml
+            'skipNotRunningInstance': True,     # skipping not running instance
+            'sshHostField': 'host',             # field for 'sshHost', variants: host, PrivateIpAddress, PublicIpAddress
+            'hostInfoFields': [
+                'PrivateIpAddress',
+                'PublicIpAddress',
+                'dc',
+            ],
+            'skipTagsForMakeGroups': [          # these tag 'key' will skip when creating groups
+                'name',
+            ],
+            'nameSuffix': '.gc',               # suffix for instance names
+        },
+        'ansible': {
+            'enable': False,                    # static ansible inventory files (ini or yaml), read without ansible itself
+            'files': [],                        # files, directories (not recursive) or globs, e.g. ['~/ansible/inventories/prod', '~/ansible/hosts*.ini'];
+                                                # must stay empty here: deepmerge appends lists
+            'sshHostField': 'ansible_host',     # field for 'sshHost', variants: ansible_host (the host name when the var is not set), host, any other host var
+            'hostInfoFields': [],               # ansible vars copied to the inventory, e.g. ['ansible_host', 'ansible_port', 'ansible_user']
+            'groupPrefix': '',                  # prefix for group names, e.g. 'ansible_'; ansible groups keep their own names by default
+            'nameSuffix': '',                   # suffix for host names
+        },
     },
     'sr': {
-        'ssh': {
-            'command': 'ssh -Y -o ConnectTimeout=5 -o StrictHostKeyChecking=no',
-        },
-        'pexpect': {
-            'timeout': 120,
-        },
-        'useInventorySshHost': True, # use sshHost from inventory for connect to host
+        'sshCommand': 'ssh -Y -o ConnectTimeout=5 -o StrictHostKeyChecking=no',  # the host is appended to this command
         'escalatePrivilegesCommands': [],   # commands are tried on the host in the listed order until one gives a root shell,
-                                            # e.g. ['su -m', 'sudo -s -E'];
+                                            # e.g. ['su -m', 'sudo -s -E']; when empty, 'sudo -s -E' is used;
                                             # must stay empty here: deepmerge appends lists, so a default value would be added to the user's list
-        'escalatePrivilegesCommand': 'sudo -s -E', # deprecated, used only when 'escalatePrivilegesCommands' is empty; variants: 'su -m', 'sudo -s', 'sudo -s -E'
-        'postLoginCommand': None # command will run after login, used to set up the environment
+        'postLoginCommand': None,           # command run on the host after login, before escalating privileges; used to set up the environment
+        'timeout': 120,                     # seconds to wait for the host to answer (login, postLoginCommand, password prompt)
+        'useInventorySshHost': True,        # connect to sshHost from the inventory instead of the name given on the command line
     },
 }
 

@@ -8,14 +8,14 @@ def test_natural_sort_key_orders_numbers_numerically_and_ignores_domain():
 
 def test_build_inventory_hosts_groups_and_skips():
     cfg = {
-        'awsInventory': {'hostInfoFields': ['PrivateIpAddress'], 'skipTagsForMakeGroups': ['Name']},
+        'inventory': {'aws': {'hostInfoFields': ['PrivateIpAddress'], 'skipTagsForMakeGroups': ['Name']}},
     }
     records = [
         {'host': 'web10', 'dc': 'eu-1a', 'sshHost': '10.0.0.10', 'PrivateIpAddress': '10.0.0.10',
-         'rshInventoryModule': 'awsInventory', 'hosting': 'aws',
+         'rshInventoryModule': 'aws', 'hosting': 'aws',
          'tags': [{'Key': 'Name', 'Value': 'web10'}, {'Key': 'role', 'Value': 'web'}]},
         {'host': 'web2', 'dc': 'eu-1a', 'sshHost': '10.0.0.2', 'PrivateIpAddress': '10.0.0.2',
-         'rshInventoryModule': 'awsInventory', 'hosting': 'aws',
+         'rshInventoryModule': 'aws', 'hosting': 'aws',
          'tags': [{'Key': 'role', 'Value': 'web'}, {'Key': 'has space', 'Value': 'a-b'}]},
     ]
     inventory = build_inventory(records, cfg)
@@ -38,7 +38,14 @@ def test_collect_records_runs_only_enabled_plugins(monkeypatch):
             calls.append('run')
             return [{'host': 'x'}]
 
-    monkeypatch.setattr('rsh.build_inventory.PLUGINS', {'stubInventory': Stub, 'otherInventory': Stub})
-    cfg = {'stubInventory': {'enable': True}, 'otherInventory': {'enable': False}, 'unknownInventory': {'enable': True}}
+    monkeypatch.setattr('rsh.build_inventory.PLUGINS', {'stub': Stub, 'other': Stub})
+    cfg = {'inventory': {'stub': {'enable': True}, 'other': {'enable': False}, 'unknown': {'enable': True}}}
     assert collect_records(cfg) == [{'host': 'x'}]
     assert calls == ['run']
+
+
+def test_collect_records_warns_when_nothing_is_enabled(monkeypatch, caplog):
+    monkeypatch.setattr('rsh.build_inventory.PLUGINS', {'stub': object})
+    assert collect_records({'inventory': {'stub': {'enable': False}}}) == []
+    assert 'no inventory plugin is enabled' in caplog.text
+
